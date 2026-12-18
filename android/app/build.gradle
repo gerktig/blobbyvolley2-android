@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// versionCode must grow with every build so that a new APK installs over the old one.
+// CI passes minutes-since-epoch; local builds fall back to 1.
+def vCode = (project.findProperty('versionCode') ?: '1').toInteger()
+def vName = project.findProperty('versionName') ?: '1.1.1-tv'
+
+android {
+    namespace 'org.gerktig.blobbytv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'org.gerktig.blobbytv'
+        minSdk 21
+        targetSdk 30
+        versionCode vCode
+        versionName vName
+        ndk {
+            abiFilters 'armeabi-v7a'
+        }
+    }
+
+    signingConfigs {
+        // Fixed key, committed to the repo on purpose: every build is signed with the same
+        // key, so a new APK can be installed over the previous one (file manager is enough).
+        release {
+            storeFile file('../blobby.keystore')
+            storePassword 'blobbytv'
+            keyAlias 'blobby'
+            keyPassword 'blobbytv'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // zip archives must stay uncompressed inside the APK, PhysFS mounts them directly
+    androidResources {
+        noCompress += ['zip']
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

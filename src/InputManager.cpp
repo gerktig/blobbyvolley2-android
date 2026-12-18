@@ -203,8 +203,25 @@ void InputManager::updateInput()
 				break;
 			// Workaround because SDL has a bug in Version 2.0.1,
 			// so that we can't use mouse here
-#if BLOBBY_ON_DESKTOP
+#if BLOBBY_ON_MOBILE
+			case SDL_FINGERDOWN:
+				mClick = true;
+
+				if(SDL_GetTicks() - mLastClickTime < DOUBLE_CLICK_TIME )
+				{
+						mDoubleClick = true;
+				}
+
+				mLastClickTime = SDL_GetTicks();
+				break;
+#endif
 			case SDL_MOUSEBUTTONDOWN:
+#if BLOBBY_ON_MOBILE
+				// Touches are handled via SDL_FINGERDOWN above. A real mouse (e.g. the air mouse
+				// of an Android TV remote) must still work, so we only skip the synthetic events.
+				if (event.button.which == SDL_TOUCH_MOUSEID)
+					break;
+#endif
 				mLastMouseButton = event.button.button;
 				switch (event.button.button)
 				{
@@ -220,18 +237,6 @@ void InputManager::updateInput()
 						break;
 				}
 				break;
-#elif BLOBBY_ON_MOBILE
-			case SDL_FINGERDOWN:
-				mClick = true;
-
-				if(SDL_GetTicks() - mLastClickTime < DOUBLE_CLICK_TIME )
-				{
-						mDoubleClick = true;
-				}
-
-				mLastClickTime = SDL_GetTicks();
-				break;
-#endif
 			case SDL_MOUSEWHEEL:
 				if (event.wheel.y < 0) {
 					mMouseWheelDown = true;

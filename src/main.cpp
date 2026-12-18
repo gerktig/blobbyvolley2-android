@@ -46,6 +46,10 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "state/State.h"
 #include "BlobbyApp.h"
 
+#if (defined __ANDROID__)
+#include <physfs.h>
+#endif
+
 // this global allows the host game thread to be killed
 extern std::atomic<bool> gKillHostThread;
 extern std::shared_ptr<std::thread> gHostedServerThread;
@@ -79,6 +83,17 @@ void setupPHYSFS()
 	}
 	fs.probeDir("replays");
 
+	// Android: all data is shipped inside the APK (assets/ folder, zip archives stored uncompressed)
+	#if (defined __ANDROID__)
+	{
+		std::string apk = fs.getBaseDir();
+		fs.addToSearchPath(apk);
+		PHYSFS_setRoot(apk.c_str(), "/assets");
+		for(const auto& archive : subdirs) {
+			fs.addToSearchPath(archive + ".zip");
+		}
+	}
+	#else
 	// set read dir (files in datafolder next to working dir)
 	{
 		std::string dataDir = "data";
@@ -96,6 +111,8 @@ void setupPHYSFS()
 			fs.addToSearchPath(fs.join(dataDir, archive + ".zip"));
 		}
 	}
+
+	#endif // __ANDROID__
 
 	// set read dir (files inside MacOS bundle)
 	#if (defined BUILD_MACOS_BUNDLE)

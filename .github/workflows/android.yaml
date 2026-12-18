@@ -1,58 +1,135 @@
-# Build on android
+# Android TV build: native game (NDK) + Gradle APK, signed with a fixed key so that
+# every build installs over the previous one. master -> rolling "latest" release, v* tags -> normal release.
 name: Android
 on:
   push:
-    branches:
-      - "master"
-  pull_request:
-    branches:
-      - "master"
+    branches: [ "master" ]
+    tags: [ "v*" ]
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ABI: armeabi-v7a
+  API: "21"
+  BOOST_VERSION: "1.88.0"
+  SDL_TAG: release-2.32.10
+  PHYSFS_TAG: release-3.2.0
+
 jobs:
-  Build:
+  build:
     runs-on: ubuntu-latest
-    env:
-      ABI: armeabi-v7a
     steps:
-      - name: Setup Linux
-        run: |
-          sudo apt-get install ninja-build
-          TOOLCHAIN="${ANDROID_NDK}/build/cmake/android.toolchain.cmake"
-          echo "TOOLCHAIN=${TOOLCHAIN}" >> $GITHUB_ENV
-      - uses: actions/checkout@v6
-      - name: Get Boost
-        # no need to build, we use only the header-only parts of boost
-        run: |
-          wget -q https://archives.boost.io/release/1.88.0/source/boost_1_88_0.tar.gz
-          tar -xf boost_1_88_0.tar.gz
-          mv boost_1_88_0 boost
+      - uses: actions/checkout@v4
 
-      - name: Get and build SDL
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Locate NDK
         run: |
-          git clone -b release-2.32.x https://github.com/libsdl-org/SDL.git SDL2
-          mkdir SDL2-build
-          cmake --toolchain="${TOOLCHAIN}" -S SDL2 -B SDL2-build
+          NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK:-$ANDROID_NDK_HOME}}"
+          echo "NDK=$NDK" | tee -a "$GITHUB_ENV"
+          echo "TOOLCHAIN=$NDK/build/cmake/android.toolchain.cmake" >> "$GITHUB_ENV"
+          which ninja || sudo apt-get install -y ninja-build
+
+      - name: Cache dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            boost-src
+            SDL2
+            built-deps
+          key: deps-${{ env.BOOST_VERSION }}-${{ env.SDL_TAG }}-${{ env.PHYSFS_TAG }}-${{ env.ABI }}-v1
+
+      - name: Boost headers
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          # only the header-only parts are used, so we extract just the headers
+          wget -q "https://archives.boost.io/release/${BOOST_VERSION}/source/boost_${BOOST_VERSION//./_}.tar.gz" -O boost.tar.gz
+          mkdir boost-src
+          tar -xzf boost.tar.gz -C boost-src --strip-components=1 "boost_${BOOST_VERSION//./_}/boost"
+          rm boost.tar.gz
+
+      - name: Build SDL2
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 -b "$SDL_TAG" https://github.com/libsdl-org/SDL.git SDL2
+          cmake --toolchain="$TOOLCHAIN" -G Ninja -S SDL2 -B SDL2-build \
+            -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release
           cmake --build SDL2-build
-          cmake --install SDL2-build --prefix "$(pwd)/built-deps"
+          cmake --install SDL2-build --prefix "$PWD/built-deps"
 
-      - name: Get and build PhysFS
-        run: | 
-          git clone https://github.com/icculus/physfs.git physfs
-          mkdir physfs-build
-          cmake --toolchain="${TOOLCHAIN}" -S physfs -B physfs-build -DPHYSFS_BUILD_TEST=OFF
+      - name: Build PhysFS
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 -b "$PHYSFS_TAG" https://github.com/icculus/physfs.git physfs
+          cmake --toolchain="$TOOLCHAIN" -G Ninja -S physfs -B physfs-build \
+            -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
+            -DPHYSFS_BUILD_TEST=OFF -DPHYSFS_BUILD_DOCS=OFF
           cmake --build physfs-build
-          cmake --install physfs-build --prefix "$(pwd)/built-deps"
+          cmake --install physfs-build --prefix "$PWD/built-deps"
 
-      - name: Configure
-        # according to the documentation, setting PHYSFSDIR as env variable should work for detecting physfs, but
-        # it fails here. So we're manually setting PHYSFS_INCLUDE_DIR and PHYSFS_LIBRARY
-        # use Ninja generator here, because for some reason with make CMake interprets physfs as a target instead of a library
-        # and then make cannot find a build rule.
+      - name: Build native game (libblobby.so + data archives)
         run: |
-          mkdir build 
-          DEP_DIR="$(pwd)/built-deps/"
-          cmake --toolchain="${TOOLCHAIN}" -G Ninja -DANDROID_ABI=$ABI -DBoost_INCLUDE_DIR="$(pwd)"/boost/ -DSDL2_DIR="${DEP_DIR}/lib/cmake/SDL2/" \
-          -DPHYSFS_INCLUDE_DIR="${DEP_DIR}/include" -DPHYSFS_LIBRARY="${DEP_DIR}/lib/libphysfs.so" .
-      - name: Build
+          # Ninja generator: with make CMake treats physfs as a target instead of a library
+          cmake --toolchain="$TOOLCHAIN" -G Ninja -S . -B build-android \
+            -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
+            -DBoost_INCLUDE_DIR="$PWD/boost-src" \
+            -DSDL2_DIR="$PWD/built-deps/lib/cmake/SDL2" \
+            -DPHYSFS_INCLUDE_DIR="$PWD/built-deps/include" \
+            -DPHYSFS_LIBRARY="$PWD/built-deps/lib/libphysfs.so"
+          cmake --build build-android
+
+      - name: Assemble Android project
         run: |
-          cmake --build .
+          A=android/app/src/main
+          mkdir -p "$A/assets" "$A/jniLibs/$ABI" "$A/java"
+          cp build-android/data/*.zip "$A/assets/"
+          cp data/*.lua data/Icon.bmp data/server.xml data/lang_*.xml "$A/assets/"
+          cp android/overrides/*.xml "$A/assets/"
+          cp -r SDL2/android-project/app/src/main/java/org "$A/java/"
+          cp built-deps/lib/*.so "$A/jniLibs/$ABI/"
+          cp "$(find build-android -name libblobby.so | head -1)" "$A/jniLibs/$ABI/"
+          echo "--- jniLibs"; ls -la "$A/jniLibs/$ABI"
+          echo "--- assets"; ls -la "$A/assets"
+          readelf -d "$A/jniLibs/$ABI/libblobby.so" | grep NEEDED || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        run: |
+          VC=$(( $(date +%s) / 60 ))
+          gradle -p android assembleRelease --no-daemon \
+            -PversionCode=$VC -PversionName="1.1.1-tv.${{ github.run_number }}"
+          cp android/app/build/outputs/apk/release/app-release.apk blobby-tv.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs blobby-tv.apk | head -5
+          ls -la blobby-tv.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blobby-tv-apk
+          path: blobby-tv.apk
+          retention-days: 30
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" blobby-tv.apk --title "$GITHUB_REF_NAME" --generate-notes
+          elif [[ "$GITHUB_REF" == refs/heads/master ]]; then
+            gh release delete latest --cleanup-tag --yes || true
+            gh release create latest blobby-tv.apk --prerelease --target "$GITHUB_SHA" \
+              --title "Latest build #${{ github.run_number }}" \
+              --notes "Automatic build of commit $GITHUB_SHA. Same signing key every time: install over the previous version."
+          fi

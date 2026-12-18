@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -52,6 +56,7 @@ jobs:
       - name: Boost headers
         if: steps.deps.outputs.cache-hit != 'true'
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           # only the header-only parts are used, so we extract just the headers
           wget -q "https://archives.boost.io/release/${BOOST_VERSION}/source/boost_${BOOST_VERSION//./_}.tar.gz" -O boost.tar.gz
           mkdir boost-src
@@ -61,6 +66,7 @@ jobs:
       - name: Build SDL2
         if: steps.deps.outputs.cache-hit != 'true'
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           git clone --depth 1 -b "$SDL_TAG" https://github.com/libsdl-org/SDL.git SDL2
           cmake --toolchain="$TOOLCHAIN" -G Ninja -S SDL2 -B SDL2-build \
             -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release
@@ -70,6 +76,7 @@ jobs:
       - name: Build PhysFS
         if: steps.deps.outputs.cache-hit != 'true'
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           git clone --depth 1 -b "$PHYSFS_TAG" https://github.com/icculus/physfs.git physfs
           cmake --toolchain="$TOOLCHAIN" -G Ninja -S physfs -B physfs-build \
             -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
@@ -79,6 +86,7 @@ jobs:
 
       - name: Build native game (libblobby.so + data archives)
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           # Ninja generator: with make CMake treats physfs as a target instead of a library
           cmake --toolchain="$TOOLCHAIN" -G Ninja -S . -B build-android \
             -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
@@ -90,6 +98,7 @@ jobs:
 
       - name: Assemble Android project
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           A=android/app/src/main
           mkdir -p "$A/assets" "$A/jniLibs/$ABI" "$A/java"
           cp build-android/data/*.zip "$A/assets/"
@@ -108,6 +117,7 @@ jobs:
 
       - name: Build APK
         run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
           VC=$(( $(date +%s) / 60 ))
           gradle -p android assembleRelease --no-daemon \
             -PversionCode=$VC -PversionName="1.1.1-tv.${{ github.run_number }}"
@@ -133,3 +143,19 @@ jobs:
               --title "Latest build #${{ github.run_number }}" \
               --notes "Automatic build of commit $GITHUB_SHA. Same signing key every time: install over the previous version."
           fi
+
+      - name: Save build log tail to branch ci-logs
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 2
+          tail -n 4000 ci.log > /tmp/ci.log || echo "no log" > /tmp/ci.log
+          D=$(mktemp -d); cd "$D"
+          git init -q; git checkout -q -b ci-logs
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          cp /tmp/ci.log ci.log
+          echo "run ${{ github.run_id }} sha $GITHUB_SHA" > RUN.txt
+          git add -A; git commit -q -m "build log of run ${{ github.run_id }}"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -q -f origin ci-logs

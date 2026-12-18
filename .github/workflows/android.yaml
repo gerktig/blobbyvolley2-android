@@ -80,6 +80,7 @@ jobs:
           git clone --depth 1 -b "$PHYSFS_TAG" https://github.com/icculus/physfs.git physfs
           cmake --toolchain="$TOOLCHAIN" -G Ninja -S physfs -B physfs-build \
             -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DPHYSFS_BUILD_TEST=OFF -DPHYSFS_BUILD_DOCS=OFF
           cmake --build physfs-build
           cmake --install physfs-build --prefix "$PWD/built-deps"
@@ -90,6 +91,7 @@ jobs:
           # Ninja generator: with make CMake treats physfs as a target instead of a library
           cmake --toolchain="$TOOLCHAIN" -G Ninja -S . -B build-android \
             -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
             -DBoost_INCLUDE_DIR="$PWD/boost-src" \
             -DSDL2_DIR="$PWD/built-deps/lib/cmake/SDL2" \
             -DPHYSFS_INCLUDE_DIR="$PWD/built-deps/include" \

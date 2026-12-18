@@ -113,9 +113,13 @@ jobs:
           echo "--- assets"; ls -la "$A/assets"
           readelf -d "$A/jniLibs/$ABI/libblobby.so" | grep NEEDED || true
 
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+      - name: Install Gradle 8.9
+        run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip -O gradle.zip
+          unzip -q gradle.zip -d "$HOME"
+          echo "$HOME/gradle-8.9/bin" >> "$GITHUB_PATH"
+          rm gradle.zip
 
       - name: Build APK
         run: |

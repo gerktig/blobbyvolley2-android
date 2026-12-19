@@ -119,8 +119,10 @@ void RenderManagerSDL::init(int xResolution, int yResolution, bool fullscreen)
 	mRenderer = SDL_CreateRenderer(mWindow, -1, 0);
 #endif
 
-	// Hide mousecursor
+	// Hide mousecursor (on Android TV the air mouse needs a visible cursor in the menus)
+#if !defined(__ANDROID__)
 	SDL_ShowCursor(0);
+#endif
 
 	// Create rendertarget to make window resizeable
 	mRenderTarget = SDL_CreateTexture(mRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, xResolution, yResolution);

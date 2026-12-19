@@ -151,6 +151,9 @@ void InputManager::updateInput()
 				break;
 			case SDL_KEYDOWN:
 				mLastActionKey = event.key.keysym.sym;
+#if defined(__ANDROID__)
+				SDL_Log("Blobby key: sym=%d scancode=%d name=%s", (int)event.key.keysym.sym, (int)event.key.keysym.scancode, SDL_GetKeyName(event.key.keysym.sym));
+#endif
 				switch (event.key.keysym.sym)
 				{
 					case SDLK_UP:
@@ -169,6 +172,9 @@ void InputManager::updateInput()
 						mRight = true;
 						break;
 
+					// OK button of a TV remote (D-pad center) arrives as SDLK_SELECT on Android
+					case SDLK_SELECT:
+					case SDLK_KP_ENTER:
 					case SDLK_RETURN:
 						mLastTextKey = "return";
 					case SDLK_SPACE:
@@ -435,6 +441,10 @@ std::string InputManager::getLastJoyAction() const
 void InputManager::captureMouse( bool c )
 {
 	mMouseCaptured = c;
+#if defined(__ANDROID__)
+	// relative mode = pointer capture: unlimited movement for the air mouse, cursor hidden while playing
+	SDL_SetRelativeMouseMode(c ? SDL_TRUE : SDL_FALSE);
+#endif
 }
 
 bool InputManager::isMouseCaptured() const

@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <algorithm>
 #include <cmath>
 
+#include <SDL_keyboard.h>
 #include <SDL_mouse.h>
 
 #include "InputManager.h"
@@ -44,9 +45,10 @@ class MouseInputDevice : public InputDevice
 		PlayerInputAbs transferInput() override;
 
 	private:
+		bool isTvJumpKeyPressed() const;
 		PlayerSide mPlayer;
 		int mJumpButton;
-		int mMarkerX;
+		float mMarkerX;
 		bool mDelay; // The pressed button of the mainmenu must be ignored
 		float mSensitivity;
 };
@@ -81,7 +83,7 @@ std::unique_ptr<InputDevice> createMouseInput(InputManager* inputMgr, PlayerSide
 MouseInputDevice::MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity)
 	: InputDevice(inputMgr), mPlayer(player), mJumpButton(jumpbutton), mMarkerX(0), mSensitivity( sensitivity )
 {
-	if (SDL_GetMouseState(nullptr, nullptr))
+	if (SDL_GetMouseState(nullptr, nullptr) || isTvJumpKeyPressed())
 		mDelay = true;
 	else
 		mDelay = false;
@@ -97,26 +99,49 @@ MouseInputDevice::~MouseInputDevice()
 	mInputManager->setMouseMarker( -6 );
 }
 
+bool MouseInputDevice::isTvJumpKeyPressed() const
+{
+#if defined(__ANDROID__)
+	// TV remote: OK button (D-pad center / Enter) and D-pad up make the blobby jump
+	return mInputManager->isKeyPressed(SDLK_SELECT) || mInputManager->isKeyPressed(SDLK_RETURN) ||
+	       mInputManager->isKeyPressed(SDLK_KP_ENTER) || mInputManager->isKeyPressed(SDLK_UP);
+#else
+	return false;
+#endif
+}
+
 PlayerInputAbs MouseInputDevice::transferInput()
 {
 	PlayerInputAbs input = PlayerInputAbs();
 
 	int deltaX;
 	int mouseState = SDL_GetRelativeMouseState(&deltaX, nullptr);
+	const bool keyJump = isTvJumpKeyPressed();
 
-	if (mouseState == 0)
+	if (mouseState == 0 && !keyJump)
 		mDelay = false;
 
-	if((mouseState & SDL_BUTTON(mJumpButton)) && !mDelay)
+	if((((mouseState & SDL_BUTTON(mJumpButton)) != 0) || keyJump) && !mDelay)
 		input.setJump( true );
 
 	const int playerOffset = mPlayer == RIGHT_PLAYER ? 600 : 200;
 	mMarkerX += deltaX * mSensitivity;
-	mMarkerX = std::max(-200, std::min(200, mMarkerX));
 
-	input.setTarget( mMarkerX + playerOffset, mPlayer );
+#if defined(__ANDROID__)
+	// D-pad left/right act like a virtual mouse: they move the target at blobby speed
+	const float dpadSpeed = 4.5f;
+	if (mInputManager->isKeyPressed(SDLK_LEFT))
+		mMarkerX -= dpadSpeed;
+	if (mInputManager->isKeyPressed(SDLK_RIGHT))
+		mMarkerX += dpadSpeed;
+#endif
 
-	mInputManager->setMouseMarker(mMarkerX + playerOffset);
+	mMarkerX = std::max(-200.f, std::min(200.f, mMarkerX));
+
+	const int target = static_cast<int>(mMarkerX) + playerOffset;
+	input.setTarget( target, mPlayer );
+
+	mInputManager->setMouseMarker(target);
 
 	return input;
 }

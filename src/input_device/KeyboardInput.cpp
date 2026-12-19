@@ -67,9 +67,15 @@ KeyboardInputDevice::KeyboardInputDevice(InputManager* inputMgr, SDL_Keycode lef
 
 PlayerInputAbs KeyboardInputDevice::transferInput()
 {
+	bool jump = mInputManager->isKeyPressed(mJumpKey);
+#if defined(__ANDROID__)
+	// TV remote: the OK button also jumps
+	jump = jump || mInputManager->isKeyPressed(SDLK_SELECT) || mInputManager->isKeyPressed(SDLK_RETURN) ||
+	       mInputManager->isKeyPressed(SDLK_KP_ENTER);
+#endif
 	return {mInputManager->isKeyPressed(mLeftKey),
 		    mInputManager->isKeyPressed(mRightKey),
-		    mInputManager->isKeyPressed(mJumpKey)};
+		    jump};
 }
 
 

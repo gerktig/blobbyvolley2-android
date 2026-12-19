@@ -89,8 +89,18 @@ void setupPHYSFS()
 		std::string apk = fs.getBaseDir();
 		fs.addToSearchPath(apk);
 		PHYSFS_setRoot(apk.c_str(), "/assets");
+		// PHYSFS_mount() only accepts real files, so open the zip inside the APK and mount the handle
 		for(const auto& archive : subdirs) {
-			fs.addToSearchPath(archive + ".zip");
+			const std::string name = archive + ".zip";
+			PHYSFS_File* file = PHYSFS_openRead(name.c_str());
+			if(!file) {
+				SDL_Log("Blobby: cannot open %s from APK: %s", name.c_str(), PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+				continue;
+			}
+			if(!PHYSFS_mountHandle(file, name.c_str(), nullptr, 1)) {
+				SDL_Log("Blobby: cannot mount %s: %s", name.c_str(), PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+				PHYSFS_close(file);
+			}
 		}
 	}
 	#else

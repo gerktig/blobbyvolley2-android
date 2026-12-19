@@ -167,7 +167,7 @@ class RenderManager : public ObjectCounter<RenderManager>
 		SDL_Surface* loadSurface(const std::string& filename);
 		SDL_Surface* createEmptySurface(unsigned int width, unsigned int height);
 
-		SDL_Window* mWindow;
+		SDL_Window* mWindow = nullptr;
 
 		Vector2 blobShadowPosition(const Vector2& position);
 		Vector2 ballShadowPosition(const Vector2& position);

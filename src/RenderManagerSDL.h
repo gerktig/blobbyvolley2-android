@@ -61,19 +61,19 @@ class RenderManagerSDL : public RenderManager
 
 			DynamicColoredTexture(SDL_Texture* sf, Color c) : mSDLsf(sf), mColor(c) {};
 
-			SDL_Texture* mSDLsf;
+			SDL_Texture* mSDLsf = nullptr;
 			Color mColor;
 		};
 
 
-		SDL_Texture* mBackground;
-		SDL_Texture* mBallShadow;
-		SDL_Texture* mMarker[2];
+		SDL_Texture* mBackground = nullptr;
+		SDL_Texture* mBallShadow = nullptr;
+		SDL_Texture* mMarker[2] = {nullptr, nullptr};
 
 		std::vector<SDL_Texture*> mBall;
 		std::vector<SDL_Surface*> mStandardBlob;
 		std::vector<SDL_Surface*> mStandardBlobShadow;
-		SDL_Surface* mStandardBlobBlood;
+		SDL_Surface* mStandardBlobBlood = nullptr;
 		std::vector<DynamicColoredTexture> mLeftBlob;
 		std::vector<DynamicColoredTexture> mLeftBlobShadow;
 		DynamicColoredTexture mLeftBlobBlood;

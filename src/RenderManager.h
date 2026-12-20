@@ -128,6 +128,9 @@ class RenderManager : public ObjectCounter<RenderManager>
 
 		void setMouseMarker(float position);
 
+		/// enables/disables the software mouse cursor (Android TV: system cursor is hidden)
+		void setSoftCursor(bool enabled) { mSoftCursor = enabled; }
+
 		// This simply draws the given text with its top left corner at the
 		// given position and doesn't care about line feeds.
 		virtual void drawText(const std::string& text, Vector2 position, unsigned int flags = TF_NORMAL) {};
@@ -180,6 +183,7 @@ class RenderManager : public ObjectCounter<RenderManager>
 		std::map<std::string, BufferedImage*> mImageMap;
 
 		float mMouseMarkerPosition;
+		bool mSoftCursor = true;
 
 	private:
 		std::unique_ptr<BloodManager> mBloodMgr;

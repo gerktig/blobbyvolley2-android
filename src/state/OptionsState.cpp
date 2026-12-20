@@ -421,7 +421,7 @@ void InputOptionsState::save()
 	mOptionConfig.saveFile("inputconfig.xml");
 }
 
-#if BLOBBY_ON_DESKTOP
+#if BLOBBY_ON_DESKTOP || defined(__ANDROID__)
 void InputOptionsState::step_impl()
 {
 	IMGUI& imgui = getIMGUI();

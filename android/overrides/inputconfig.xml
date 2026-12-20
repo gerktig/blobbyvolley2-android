@@ -3,7 +3,7 @@
 <userconfig>
 	<var name="left_blobby_device" value="mouse"/>
 	<var name="left_blobby_mouse_jumpbutton" value="1"/>
-	<var name="left_blobby_mouse_sensitivity" value="1"/>
+	<var name="left_blobby_mouse_sensitivity" value="0.7"/>
 	<var name="left_blobby_keyboard_left" value="left"/>
 	<var name="left_blobby_keyboard_right" value="right"/>
 	<var name="left_blobby_keyboard_jump" value="up"/>

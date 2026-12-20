@@ -21,6 +21,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 /* header include */
 #include "RenderManagerSDL.h"
 
+#include <algorithm>
+
 /* includes */
 #include "FileExceptions.h"
 #include "DuelMatchState.h"
@@ -119,10 +121,8 @@ void RenderManagerSDL::init(int xResolution, int yResolution, bool fullscreen)
 	mRenderer = SDL_CreateRenderer(mWindow, -1, 0);
 #endif
 
-	// Hide mousecursor (on Android TV the air mouse needs a visible cursor in the menus)
-#if !defined(__ANDROID__)
+	// Hide mousecursor (on Android we draw our own cursor, see refresh())
 	SDL_ShowCursor(0);
-#endif
 
 	// Create rendertarget to make window resizeable
 	mRenderTarget = SDL_CreateTexture(mRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, xResolution, yResolution);
@@ -629,6 +629,41 @@ void RenderManagerSDL::refresh()
 	}
 
 	SDL_RenderCopy(mRenderer, mRenderTarget, nullptr, nullptr);
+
+#if defined(__ANDROID__)
+	// Software cursor for the air mouse of Android TV remotes (menus only, appears after the first movement)
+	if (mSoftCursor)
+	{
+		int mx = 0;
+		int my = 0;
+		SDL_GetMouseState(&mx, &my);
+		if (mCursorLastX != -1 && (mx != mCursorLastX || my != mCursorLastY))
+			mCursorSeen = true;
+		mCursorLastX = mx;
+		mCursorLastY = my;
+
+		if (mCursorSeen)
+		{
+			const float len = std::max(24.f, windowY / 1080.f * 36.f);
+			const float d = std::max(2.f, len / 12.f);
+			const float fx = static_cast<float>(mx);
+			const float fy = static_cast<float>(my);
+			SDL_Color black = {0, 0, 0, 255};
+			SDL_Color white = {255, 255, 255, 255};
+			SDL_Vertex outline[3] = {
+				{{fx - d * 1.4f, fy - d * 1.4f}, black, {0, 0}},
+				{{fx - d * 1.4f, fy + len + d * 2.f}, black, {0, 0}},
+				{{fx + len * 0.72f + d * 2.f, fy + len * 0.72f + d}, black, {0, 0}}};
+			SDL_Vertex arrow[3] = {
+				{{fx, fy}, white, {0, 0}},
+				{{fx, fy + len}, white, {0, 0}},
+				{{fx + len * 0.72f, fy + len * 0.72f}, white, {0, 0}}};
+			SDL_RenderGeometry(mRenderer, nullptr, outline, 3, nullptr, 0);
+			SDL_RenderGeometry(mRenderer, nullptr, arrow, 3, nullptr, 0);
+		}
+	}
+#endif
+
 	SDL_RenderPresent(mRenderer);
 	SDL_SetRenderTarget(mRenderer, mRenderTarget);
 }

@@ -442,8 +442,8 @@ void InputManager::captureMouse( bool c )
 {
 	mMouseCaptured = c;
 #if defined(__ANDROID__)
-	// relative mode = pointer capture: unlimited movement for the air mouse, cursor hidden while playing
-	SDL_SetRelativeMouseMode(c ? SDL_TRUE : SDL_FALSE);
+	// while playing with the mouse device the pointer position steers the blobby: no cursor needed
+	mApp->getRenderManager().setSoftCursor(!c);
 #endif
 }
 

@@ -24,6 +24,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 /* includes */
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include <SDL_keyboard.h>
 #include <SDL_mouse.h>
@@ -51,6 +52,8 @@ class MouseInputDevice : public InputDevice
 		float mMarkerX;
 		bool mDelay; // The pressed button of the mainmenu must be ignored
 		float mSensitivity;
+		bool mKeyDelay;      // jump key held while the game started (e.g. OK used in the menu)
+		int mLastPointerX;   // Android: absolute pointer position steers the blobby
 };
 
 // ********************************************************************************************************
@@ -83,10 +86,16 @@ std::unique_ptr<InputDevice> createMouseInput(InputManager* inputMgr, PlayerSide
 MouseInputDevice::MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity)
 	: InputDevice(inputMgr), mPlayer(player), mJumpButton(jumpbutton), mMarkerX(0), mSensitivity( sensitivity )
 {
-	if (SDL_GetMouseState(nullptr, nullptr) || isTvJumpKeyPressed())
+	if (SDL_GetMouseState(nullptr, nullptr))
 		mDelay = true;
 	else
 		mDelay = false;
+
+	mKeyDelay = isTvJumpKeyPressed();
+	mLastPointerX = -1;
+#if defined(__ANDROID__)
+	SDL_GetMouseState(&mLastPointerX, nullptr);
+#endif
 
 	assert(mInputManager->isMouseCaptured() == false);
 	mInputManager->captureMouse( true );
@@ -118,22 +127,50 @@ PlayerInputAbs MouseInputDevice::transferInput()
 	int mouseState = SDL_GetRelativeMouseState(&deltaX, nullptr);
 	const bool keyJump = isTvJumpKeyPressed();
 
-	if (mouseState == 0 && !keyJump)
+	// buttons of the mouse and the jump keys are tracked separately, so that a stuck mouse
+	// button state can never block the OK key
+	if (mouseState == 0)
 		mDelay = false;
+	if (!keyJump)
+		mKeyDelay = false;
 
-	if((((mouseState & SDL_BUTTON(mJumpButton)) != 0) || keyJump) && !mDelay)
+	if((((mouseState & SDL_BUTTON(mJumpButton)) != 0) && !mDelay) || (keyJump && !mKeyDelay))
 		input.setJump( true );
 
 	const int playerOffset = mPlayer == RIGHT_PLAYER ? 600 : 200;
-	mMarkerX += deltaX * mSensitivity;
 
 #if defined(__ANDROID__)
-	// D-pad left/right act like a virtual mouse: they move the target at blobby speed
-	const float dpadSpeed = 4.5f;
-	if (mInputManager->isKeyPressed(SDLK_LEFT))
-		mMarkerX -= dpadSpeed;
-	if (mInputManager->isKeyPressed(SDLK_RIGHT))
-		mMarkerX += dpadSpeed;
+	// Air mouse: the pointer position is mapped directly to the blobby position (no accumulated
+	// movement = no inertia). Sensitivity decides how much of the screen width covers the court half.
+	int px = 0;
+	SDL_GetMouseState(&px, nullptr);
+	bool pointerMoved = false;
+	if (mLastPointerX < 0 || std::abs(px - mLastPointerX) > 4)  // small drift of the air mouse is ignored
+	{
+		pointerMoved = mLastPointerX >= 0;
+		mLastPointerX = px;
+	}
+
+	if (pointerMoved)
+	{
+		int windowW = 800;
+		if (SDL_Window* w = SDL_GetMouseFocus())
+			SDL_GetWindowSize(w, &windowW, nullptr);
+		if (windowW <= 0)
+			windowW = 800;
+		mMarkerX = (static_cast<float>(px) / windowW - 0.5f) * 400.f * mSensitivity;
+	}
+	else
+	{
+		// D-pad left/right move the target at blobby speed
+		const float dpadSpeed = 4.5f;
+		if (mInputManager->isKeyPressed(SDLK_LEFT))
+			mMarkerX -= dpadSpeed;
+		if (mInputManager->isKeyPressed(SDLK_RIGHT))
+			mMarkerX += dpadSpeed;
+	}
+#else
+	mMarkerX += deltaX * mSensitivity;
 #endif
 
 	mMarkerX = std::max(-200.f, std::min(200.f, mMarkerX));

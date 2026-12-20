@@ -73,6 +73,11 @@ class RenderManagerSDL : public RenderManager
 		std::vector<SDL_Texture*> mBall;
 		std::vector<SDL_Surface*> mStandardBlob;
 		std::vector<SDL_Surface*> mStandardBlobShadow;
+		// software cursor state (Android TV)
+		bool mCursorSeen = false;
+		int mCursorLastX = -1;
+		int mCursorLastY = -1;
+
 		SDL_Surface* mStandardBlobBlood = nullptr;
 		std::vector<DynamicColoredTexture> mLeftBlob;
 		std::vector<DynamicColoredTexture> mLeftBlobShadow;

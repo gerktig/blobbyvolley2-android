@@ -82,7 +82,7 @@ std::unique_ptr<InputDevice> InputManager::beginGame(PlayerSide side)
 	{
 		int jumpbutton = config.getInteger(prefix + "mouse_jumpbutton");
 		float sensitivity = config.getFloat(prefix + "mouse_sensitivity");
-		return createMouseInput(this, side, jumpbutton, sensitivity);
+		return createMouseInput(this, side, jumpbutton, sensitivity, config.getInteger("blobby_air_mouse_relative", 0) != 0);
 	}
 	// load config for keyboard
 
@@ -321,10 +321,16 @@ void InputManager::updateInput()
 				{
 					case SDL_WINDOWEVENT_FOCUS_LOST:
 						mWindowFocus = false;
+#if defined(__ANDROID__)
+						SDL_Log("Blobby: window focus lost");
+#endif
 						break;
 
 					case SDL_WINDOWEVENT_FOCUS_GAINED:
 						mWindowFocus = true;
+#if defined(__ANDROID__)
+						SDL_Log("Blobby: window focus gained");
+#endif
 						break;
 				}
 		}

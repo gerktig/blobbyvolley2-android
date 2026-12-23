@@ -118,6 +118,7 @@ private:
 	std::string mRightJoystick[IA_COUNT];
 	//global data:
 	int mBlobbyTouchType;
+	int mAirMouseRelative = 0;
 
 #ifdef __SWITCH__
 	bool mConfirmButtonReleased;

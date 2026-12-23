@@ -196,9 +196,16 @@ void IMGUI::end(RenderManager& renderer)
 #endif
 	static bool lastCursor = false;
 	bool relativeCursor = !mUsingCursor && mInputManager->isMouseCaptured();
+#if defined(__ANDROID__)
+	// pointer capture is only needed for the relative (motion) air mouse mode
+	relativeCursor = relativeCursor && mInputManager->wantsRelativeMouse();
+#endif
 	if( relativeCursor != lastCursor  )
 	{
 		lastCursor = relativeCursor;
+#if defined(__ANDROID__)
+		SDL_Log("Blobby: relative mouse mode %d", relativeCursor ? 1 : 0);
+#endif
 		SDL_SetRelativeMouseMode( relativeCursor ? SDL_TRUE : SDL_FALSE );
 	}
 }

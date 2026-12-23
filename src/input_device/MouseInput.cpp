@@ -42,7 +42,7 @@ class MouseInputDevice : public InputDevice
 {
 	public:
 		~MouseInputDevice() override;
-		MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity);
+		MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity, bool relative);
 		PlayerInputAbs transferInput() override;
 
 	private:
@@ -52,6 +52,8 @@ class MouseInputDevice : public InputDevice
 		float mMarkerX;
 		bool mDelay; // The pressed button of the mainmenu must be ignored
 		float mSensitivity;
+		bool mRelative = false;   // Android: blobby runs while the air mouse moves (no absolute position)
+		float mMotion = 0.f;      // low-pass filtered horizontal movement
 		bool mKeyDelay;      // jump key held while the game started (e.g. OK used in the menu)
 		int mLastPointerX;   // Android: absolute pointer position steers the blobby
 };
@@ -64,7 +66,7 @@ class MouseInputDevice : public InputDevice
 //		Creator Function
 // -------------------------------------------------------------------------------------------------
 
-std::unique_ptr<InputDevice> createMouseInput(InputManager* inputMgr, PlayerSide player, int jumpbutton, float s)
+std::unique_ptr<InputDevice> createMouseInput(InputManager* inputMgr, PlayerSide player, int jumpbutton, float s, bool relative)
 {
 	float maxFactor = 3;
 	// mapping  [0:1]  -> [-1:1] 	: se = (s - 0.5) * 2
@@ -77,13 +79,13 @@ std::unique_ptr<InputDevice> createMouseInput(InputManager* inputMgr, PlayerSide
 	float se = (s - 0.5) * 2;
 	float sensitivity = std::exp(std::log(maxFactor) * se);
 
-	return std::unique_ptr<InputDevice>{new MouseInputDevice(inputMgr, player, jumpbutton, sensitivity)};
+	return std::unique_ptr<InputDevice>{new MouseInputDevice(inputMgr, player, jumpbutton, sensitivity, relative)};
 }
 
 // -------------------------------------------------------------------------------------------------
 // 		Keyboard Input Device
 // -------------------------------------------------------------------------------------------------
-MouseInputDevice::MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity)
+MouseInputDevice::MouseInputDevice(InputManager* inputMgr, PlayerSide player, int jumpbutton, float sensitivity, bool relative)
 	: InputDevice(inputMgr), mPlayer(player), mJumpButton(jumpbutton), mMarkerX(0), mSensitivity( sensitivity )
 {
 	if (SDL_GetMouseState(nullptr, nullptr))
@@ -92,6 +94,10 @@ MouseInputDevice::MouseInputDevice(InputManager* inputMgr, PlayerSide player, in
 		mDelay = false;
 
 	mKeyDelay = isTvJumpKeyPressed();
+	mRelative = relative;
+#if defined(__ANDROID__)
+	mInputManager->setWantRelativeMouse(mRelative);
+#endif
 	mLastPointerX = -1;
 #if defined(__ANDROID__)
 	SDL_GetMouseState(&mLastPointerX, nullptr);
@@ -105,6 +111,9 @@ MouseInputDevice::~MouseInputDevice()
 {
 	assert(mInputManager->isMouseCaptured() == true);
 	mInputManager->captureMouse( false );
+#if defined(__ANDROID__)
+	mInputManager->setWantRelativeMouse(false);
+#endif
 	mInputManager->setMouseMarker( -6 );
 }
 
@@ -140,6 +149,22 @@ PlayerInputAbs MouseInputDevice::transferInput()
 	const int playerOffset = mPlayer == RIGHT_PLAYER ? 600 : 200;
 
 #if defined(__ANDROID__)
+	if (mRelative)
+	{
+		// Motion mode: the blobby runs in the direction the air mouse moves and stops when it stops.
+		// Movement is low-pass filtered so that jitter is ignored but reversing is fast.
+		mMotion = mMotion * 0.6f + static_cast<float>(deltaX);
+		const float threshold = 6.f / mSensitivity;
+		bool left = mMotion < -threshold;
+		bool right = mMotion > threshold;
+		left = left || mInputManager->isKeyPressed(SDLK_LEFT);
+		right = right || mInputManager->isKeyPressed(SDLK_RIGHT);
+		input.setLeft(left && !right);
+		input.setRight(right && !left);
+		mInputManager->setMouseMarker(-100.f);
+		return input;
+	}
+
 	// Air mouse: the pointer position is mapped directly to the blobby position (no accumulated
 	// movement = no inertia). Sensitivity decides how much of the screen width covers the court half.
 	int px = 0;

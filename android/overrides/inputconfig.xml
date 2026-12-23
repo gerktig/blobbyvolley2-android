@@ -22,5 +22,6 @@
 	<var name="right_blobby_joystick_jump" value="joy_0_button_2"/>
 
 	<var name="blobby_touch_type" value="0"/>
+	<var name="blobby_air_mouse_relative" value="0"/>
 </userconfig>
 

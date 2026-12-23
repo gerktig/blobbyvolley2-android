@@ -92,6 +92,10 @@ class InputManager : public ObjectCounter<InputManager>
 
 		bool windowFocus() const;
 
+		/// Android: the mouse device wants raw relative movement (pointer capture)
+		void setWantRelativeMouse(bool w) { mWantRelativeMouse = w; }
+		bool wantsRelativeMouse() const { return mWantRelativeMouse; }
+
 		SDL_Joystick* getJoystickById(int joyId);
 	private:
 		// Keyboard
@@ -111,6 +115,7 @@ class InputManager : public ObjectCounter<InputManager>
 		bool mUnclick;
 
 		bool mWindowFocus;
+		bool mWantRelativeMouse = false;
 
 		int mMouseX;
 		int mMouseY;

@@ -417,6 +417,7 @@ void InputOptionsState::save()
 	mOptionConfig.setString("right_blobby_joystick_jump", mRightJoystick[IA_JUMP]);
 	//global data:
 	mOptionConfig.setInteger("blobby_touch_type", mBlobbyTouchType);
+	mOptionConfig.setInteger("blobby_air_mouse_relative", mAirMouseRelative);
 
 	mOptionConfig.saveFile("inputconfig.xml");
 }
@@ -627,6 +628,15 @@ void InputOptionsState::handleMouseInput(int base_x, int& input, float& sens)
 	// sensitivity settings
 	imgui.doText(GEN_ID, Vector2(base_x + 34.0, 200), /*TextManager::OP_SENSITIVITY*/"SENSITIVITY");
 	imgui.doScrollbar(GEN_ID, Vector2(base_x + 50, 240), sens);
+
+#if defined(__ANDROID__)
+	// air mouse: pointer position steers the blobby, or the blobby runs while the mouse moves
+	if (imgui.doButton(GEN_ID, Vector2(base_x + 50, 300.0), mAirMouseRelative ? "MODE: MOTION" : "MODE: POSITION"))
+	{
+		mAirMouseRelative = mAirMouseRelative ? 0 : 1;
+	}
+	imgui.doText(GEN_ID, Vector2(base_x + 34.0, 340.0), mAirMouseRelative ? "BLOB RUNS WHILE MOUSE MOVES" : "POINTER = BLOB POSITION", TF_SMALL_FONT);
+#endif
 
 }
 
@@ -901,6 +911,7 @@ void InputOptionsState::init()
 	mRightJoystick[IA_JUMP] = mOptionConfig.getString("right_blobby_joystick_jump");
 	//global data:
 	mBlobbyTouchType = mOptionConfig.getInteger("blobby_touch_type");
+	mAirMouseRelative = mOptionConfig.getInteger("blobby_air_mouse_relative", 0);
 }
 
 MiscOptionsState::MiscOptionsState() = default;

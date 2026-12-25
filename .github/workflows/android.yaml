@@ -85,6 +85,13 @@ jobs:
           cmake --build physfs-build
           cmake --install physfs-build --prefix "$PWD/built-deps"
 
+      - name: Prepare bundled backgrounds
+        run: |
+          exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
+          python3 -m pip install --quiet --break-system-packages pillow || sudo apt-get install -y python3-pil
+          # converts android/backgrounds-src/* to 800x600 BMP (with net) into data/backgrounds before the data zips are built
+          python3 android/tools/convert_backgrounds.py android/backgrounds-src data/backgrounds android/net_overlay.png
+
       - name: Build native game (libblobby.so + data archives)
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/ci.log") 2>&1
@@ -106,6 +113,7 @@ jobs:
           cp build-android/data/*.zip "$A/assets/"
           cp data/*.lua data/Icon.bmp data/server.xml data/lang_*.xml "$A/assets/"
           cp android/overrides/*.xml "$A/assets/"
+          cp android/net_overlay.png "$A/assets/"
           cp -r SDL2/android-project/app/src/main/java/org "$A/java/"
           cp built-deps/lib/*.so "$A/jniLibs/$ABI/"
           cp "$(find build-android -name libblobby.so | head -1)" "$A/jniLibs/$ABI/"

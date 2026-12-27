@@ -73,6 +73,12 @@ class RenderManagerSDL : public RenderManager
 		std::vector<SDL_Texture*> mBall;
 		std::vector<SDL_Surface*> mStandardBlob;
 		std::vector<SDL_Surface*> mStandardBlobShadow;
+		// per-background shadow settings (background_settings.txt)
+		bool mShadowAllowed = true;
+		int mShadowDy = 0;
+		int mShadowAlpha = 255;
+		void loadBackgroundSettings(const std::string& filename);
+
 		// software cursor state (Android TV)
 		bool mCursorSeen = false;
 		int mCursorLastX = -1;

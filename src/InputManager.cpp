@@ -228,6 +228,9 @@ void InputManager::updateInput()
 				if (event.button.which == SDL_TOUCH_MOUSEID)
 					break;
 #endif
+#if defined(__ANDROID__)
+				SDL_Log("Blobby: mouse button %d", (int)event.button.button);
+#endif
 				mLastMouseButton = event.button.button;
 				switch (event.button.button)
 				{
@@ -317,6 +320,9 @@ void InputManager::updateInput()
 			}
 
 			case SDL_WINDOWEVENT:
+#if defined(__ANDROID__)
+				SDL_Log("Blobby: window event %d", (int)event.window.event);
+#endif
 				switch (event.window.event)
 				{
 					case SDL_WINDOWEVENT_FOCUS_LOST:

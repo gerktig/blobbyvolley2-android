@@ -80,6 +80,7 @@ class IMGUI : public ObjectCounter<IMGUI>
 		bool doBlob(int id, const Vector2& position, const Color& col);
 
 		bool usingCursor() const;
+		int activeButton() const { return mActiveButton; }
 		void doInactiveMode(bool inactive) { mInactive = inactive; }
 
 		int getNextId() { return mIdCounter++; };

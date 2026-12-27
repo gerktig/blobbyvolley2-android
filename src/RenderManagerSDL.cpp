@@ -25,6 +25,10 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 /* includes */
 #include "FileExceptions.h"
+#include "FileRead.h"
+#include <sstream>
+#include <cstdlib>
+#include <cctype>
 #include "DuelMatchState.h"
 
 /* implementation */
@@ -371,6 +375,80 @@ RenderManagerSDL::~RenderManagerSDL()
 	SDL_DestroyWindow(mWindow);
 }
 
+// Optional per-background settings, one line per background:
+//   Name[.bmp] shadow=0|1 shadow_dy=<pixels> shadow_alpha=0..255
+// read from background_settings.txt (bundled) and background_settings_user.txt (user, wins)
+void RenderManagerSDL::loadBackgroundSettings(const std::string& filename)
+{
+	mShadowAllowed = true;
+	mShadowDy = 0;
+	mShadowAlpha = 255;
+
+	auto lower = [](std::string str) {
+		for (auto& c : str)
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		return str;
+	};
+	auto stripExt = [](std::string str) {
+		if (str.size() > 4 && str.compare(str.size() - 4, 4, ".bmp") == 0)
+			str.resize(str.size() - 4);
+		return str;
+	};
+
+	std::string name = filename;
+	size_t slash = name.find_last_of('/');
+	if (slash != std::string::npos)
+		name = name.substr(slash + 1);
+	const std::string wanted = stripExt(lower(name));
+
+	const char* files[] = {"background_settings.txt", "background_settings_user.txt"};
+	for (const char* settingsFile : files)
+	{
+		try
+		{
+			FileRead file(settingsFile);
+			std::vector<char> data = file.readRawBytes(file.length());
+			std::istringstream lines(std::string(data.begin(), data.end()));
+			std::string line;
+			while (std::getline(lines, line))
+			{
+				std::istringstream tokens(line);
+				std::string first;
+				if (!(tokens >> first) || first[0] == '#')
+					continue;
+				if (stripExt(lower(first)) != wanted)
+					continue;
+
+				mShadowAllowed = true;
+				mShadowDy = 0;
+				mShadowAlpha = 255;
+				std::string kv;
+				while (tokens >> kv)
+				{
+					size_t eq = kv.find('=');
+					if (eq == std::string::npos)
+						continue;
+					const std::string key = lower(kv.substr(0, eq));
+					const int value = std::atoi(kv.c_str() + eq + 1);
+					if (key == "shadow")
+						mShadowAllowed = value != 0;
+					else if (key == "shadow_dy")
+						mShadowDy = std::max(-100, std::min(150, value));
+					else if (key == "shadow_alpha")
+						mShadowAlpha = std::max(0, std::min(255, value));
+				}
+			}
+		}
+		catch (...)
+		{
+			// file not present: keep defaults
+		}
+	}
+#if defined(__ANDROID__)
+	SDL_Log("Blobby: background %s shadow=%d dy=%d alpha=%d", wanted.c_str(), mShadowAllowed ? 1 : 0, mShadowDy, mShadowAlpha);
+#endif
+}
+
 bool RenderManagerSDL::setBackground(const std::string& filename)
 {
 	try
@@ -388,6 +466,7 @@ bool RenderManagerSDL::setBackground(const std::string& filename)
 		SDL_FreeSurface(tempBackgroundSurface);
 		mBackground = newImage->sdlImage;
 		mImageMap["background"] = newImage;
+		loadBackgroundSettings(filename);
 	}
 	catch (const FileLoadException&)
 	{
@@ -688,20 +767,26 @@ void RenderManagerSDL::drawGame(const DuelMatchState& gameState)
 	position.h = 5;
 	SDL_RenderCopy(mRenderer, mMarker[(int)SDL_GetTicks() % 1000 >= 500], nullptr, &position);
 
-	if(mShowShadow)
+	if(mShowShadow && mShadowAllowed)
 	{
 		// Ball Shadow
+		SDL_SetTextureAlphaMod(mBallShadow, static_cast<Uint8>(mShadowAlpha));
 		position = ballShadowRect(ballShadowPosition(gameState.getBallPosition()));
+		position.y += mShadowDy;
 		SDL_RenderCopy(mRenderer, mBallShadow, nullptr, &position);
 
 		// Left blob shadow
 		position = blobShadowRect(blobShadowPosition(gameState.getBlobPosition(LEFT_PLAYER)));
+		position.y += mShadowDy;
 		int animationState = int(gameState.getBlobState(LEFT_PLAYER)) % 5;
+		SDL_SetTextureAlphaMod(mLeftBlobShadow[animationState].mSDLsf, static_cast<Uint8>(mShadowAlpha));
 		SDL_RenderCopy(mRenderer, mLeftBlobShadow[animationState].mSDLsf, nullptr, &position);
 
 		// Right blob shadow
 		position = blobShadowRect(blobShadowPosition(gameState.getBlobPosition(RIGHT_PLAYER)));
+		position.y += mShadowDy;
 		animationState = int(gameState.getBlobState(RIGHT_PLAYER)) % 5;
+		SDL_SetTextureAlphaMod(mRightBlobShadow[animationState].mSDLsf, static_cast<Uint8>(mShadowAlpha));
 		SDL_RenderCopy(mRenderer, mRightBlobShadow[animationState].mSDLsf, nullptr, &position);
 	}
 

@@ -121,6 +121,21 @@ void LocalGameState::step_impl()
 	}
 	else if (mWinner)
 	{
+#if defined(__ANDROID__)
+		{
+			static Uint32 lastLog = 0;
+			static bool first = true;
+			const Uint32 now = SDL_GetTicks();
+			if (first || now - lastLog > 3000)
+			{
+				first = false;
+				lastLog = now;
+				Vector2 mp = getInputMgr().position();
+				SDL_Log("Blobby: match-end screen alive, focus=%d mouse=%d,%d active=%d captured=%d", getInputMgr().windowFocus() ? 1 : 0,
+				        (int)mp.x, (int)mp.y, imgui.activeButton(), getInputMgr().isMouseCaptured() ? 1 : 0);
+			}
+		}
+#endif
 		displayWinningPlayerScreen( mMatch->winningPlayer() );
 		if (imgui.doButton(GEN_ID, Vector2(310, 340), TextManager::LBL_OK))
 		{

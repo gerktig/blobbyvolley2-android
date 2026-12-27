@@ -1,0 +1,11 @@
+# Per-background shadow settings for the bundled backgrounds.
+# <name> shadow=0|1  shadow_dy=<pixels down>  shadow_alpha=0..255 (255 = normal)
+# The game puts the shadows at y~465..490; where the floor of the picture starts lower, push them down.
+Hollywood      shadow_alpha=120
+Hollywood-2    shadow_dy=10
+Hotel-UzbekistOn shadow_dy=30 shadow_alpha=150
+Las-Vegas-2    shadow_dy=15
+London         shadow_dy=35 shadow_alpha=130
+Most           shadow_dy=35 shadow_alpha=150
+Uzbekistan     shadow_dy=18
+Paris          shadow_alpha=170

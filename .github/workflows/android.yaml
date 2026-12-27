@@ -113,7 +113,7 @@ jobs:
           cp build-android/data/*.zip "$A/assets/"
           cp data/*.lua data/Icon.bmp data/server.xml data/lang_*.xml "$A/assets/"
           cp android/overrides/*.xml "$A/assets/"
-          cp android/net_overlay.png "$A/assets/"
+          cp android/net_overlay.png android/background_settings.txt "$A/assets/"
           cp -r SDL2/android-project/app/src/main/java/org "$A/java/"
           cp built-deps/lib/*.so "$A/jniLibs/$ABI/"
           cp "$(find build-android -name libblobby.so | head -1)" "$A/jniLibs/$ABI/"
